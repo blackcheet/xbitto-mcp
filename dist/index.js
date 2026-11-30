@@ -36298,14 +36298,16 @@ var StdioServerTransport = class {
 // src/api.ts
 var DEFAULT_API_URL = "https://api.xbitto.com";
 var ApiError = class extends Error {
-  constructor(status, code2) {
-    super(explain(status, code2));
+  constructor(status, code2, also = []) {
+    super([explain(status, code2), ...also.map((extra) => explain(status, extra))].join(" "));
     this.status = status;
     this.code = code2;
+    this.also = also;
     this.name = "ApiError";
   }
   status;
   code;
+  also;
 };
 var MESSAGES = {
   unauthorized: "The API key is missing, wrong or was removed. Create a key on the AI Agents page of the Xbitto dashboard and set XBITTO_API_KEY.",
@@ -36324,6 +36326,12 @@ var MESSAGES = {
   target_unsafe: "Xbitto can't accept this address.",
   text_unsafe: "Xbitto can't accept some of this text.",
   target_unreachable: "The destination's domain doesn't resolve. Check the address.",
+  cover_unsafe: "Xbitto can't accept the cover image address. Give a different image address.",
+  cover_unreachable: "The cover image's domain doesn't resolve. Check the address.",
+  redeem_unsafe: "Xbitto can't accept the redeem link. Give a different one.",
+  redeem_unreachable: "The redeem link's domain doesn't resolve. Check the address.",
+  logo_unsafe: "Xbitto can't accept the logo image address. Give a different image address.",
+  logo_unreachable: "The logo image's domain doesn't resolve. Check the address.",
   target_immutable: "A link's destination can't be changed.",
   invalid_url: "The destination isn't a valid URL. Give a full address starting with https:// or http://.",
   target_too_long: "The destination is longer than 2048 characters.",
@@ -36383,8 +36391,10 @@ function createApi({ baseUrl, key, fetch: fetcher = fetch, backoffMs = [2e3, 5e3
       const text = await res.text();
       const data = text ? safeJson(text) : null;
       if (!res.ok) {
-        const code2 = data?.error?.code;
-        if (typeof code2 === "string") throw new ApiError(res.status, code2);
+        const error62 = data?.error;
+        const code2 = error62?.code;
+        const also = Array.isArray(error62?.also) ? error62.also.filter((entry) => typeof entry === "string") : [];
+        if (typeof code2 === "string") throw new ApiError(res.status, code2, also);
         throw new ApiError(res.status, res.status === 403 ? "region_blocked" : "http_error");
       }
       return data;
@@ -46405,9 +46415,9 @@ function registerOrderTools(server, api) {
 // src/server.ts
 function createServer(api) {
   const server = new McpServer(
-    { name: "xbitto", version: true ? "0.7.1" : "dev" },
+    { name: "xbitto", version: true ? "0.7.2" : "dev" },
     {
-      instructions: "Tools for a creator's Xbitto account: short links, Gated links, Codes (access credentials, including accounts, keys and the like, each consumer getting their own), and Content: galleries, videos and dramas. Before creating anything, call whoami: it says what the account can create now and what the user must fix in the dashboard first. Ask the user for every detail a create tool needs (each tool's description lists them) before calling it: a link's destination can never be changed. Prices are decimal strings in USDT/USDC. Uploads run in the background: start one, then follow it with get_upload_job. When Xbitto refuses an address as target_unsafe or text as text_unsafe it gives no reason; don't try to get around it by rewording. Payout wallets, Bunny connections and account settings can only be changed in the Xbitto dashboard."
+      instructions: "Tools for a creator's Xbitto account: short links, Gated links, Codes (access credentials, including accounts, keys and the like, each consumer getting their own), and Content: galleries, videos and dramas. Before creating anything, call whoami: it says what the account can create now and what the user must fix in the dashboard first. Ask the user for every detail a create tool needs (each tool's description lists them) before calling it: a link's destination can never be changed. Prices are decimal strings in USDT/USDC. Uploads run in the background: start one, then follow it with get_upload_job. When Xbitto refuses an address (target_unsafe, cover_unsafe, redeem_unsafe, logo_unsafe) it names the field but gives no reason; don't try to get around it by rewording. It refuses text as text_unsafe, without naming the word. Payout wallets, Bunny connections and account settings can only be changed in the Xbitto dashboard."
     }
   );
   registerLinkTools(server, api);

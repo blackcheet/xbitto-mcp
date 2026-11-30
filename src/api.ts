@@ -9,8 +9,11 @@ export class ApiError extends Error {
   constructor(
     readonly status: number,
     readonly code: string,
+    // Further codes when one request was refused for more than one field (a Codes product whose cover and
+    // redeem link both fail): each is explained, so the agent knows every field to change.
+    readonly also: string[] = [],
   ) {
-    super(explain(status, code));
+    super([explain(status, code), ...also.map((extra) => explain(status, extra))].join(" "));
     this.name = "ApiError";
   }
 }
@@ -34,6 +37,12 @@ const MESSAGES: Record<string, string> = {
   target_unsafe: "Xbitto can't accept this address.",
   text_unsafe: "Xbitto can't accept some of this text.",
   target_unreachable: "The destination's domain doesn't resolve. Check the address.",
+  cover_unsafe: "Xbitto can't accept the cover image address. Give a different image address.",
+  cover_unreachable: "The cover image's domain doesn't resolve. Check the address.",
+  redeem_unsafe: "Xbitto can't accept the redeem link. Give a different one.",
+  redeem_unreachable: "The redeem link's domain doesn't resolve. Check the address.",
+  logo_unsafe: "Xbitto can't accept the logo image address. Give a different image address.",
+  logo_unreachable: "The logo image's domain doesn't resolve. Check the address.",
   target_immutable: "A link's destination can't be changed.",
   invalid_url: "The destination isn't a valid URL. Give a full address starting with https:// or http://.",
   target_too_long: "The destination is longer than 2048 characters.",
@@ -115,8 +124,10 @@ export function createApi({ baseUrl, key, fetch: fetcher = fetch, backoffMs = [2
       const text = await res.text();
       const data = text ? safeJson(text) : null;
       if (!res.ok) {
-        const code = (data as { error?: { code?: unknown } } | null)?.error?.code;
-        if (typeof code === "string") throw new ApiError(res.status, code);
+        const error = (data as { error?: { code?: unknown; also?: unknown } } | null)?.error;
+        const code = error?.code;
+        const also = Array.isArray(error?.also) ? error.also.filter((entry): entry is string => typeof entry === "string") : [];
+        if (typeof code === "string") throw new ApiError(res.status, code, also);
         // The API answers every refusal in JSON; a 403 page without it was sent by Cloudflare in front,
         // which turns away the regions Xbitto doesn't serve.
         throw new ApiError(res.status, res.status === 403 ? "region_blocked" : "http_error");

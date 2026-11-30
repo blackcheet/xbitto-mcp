@@ -69,5 +69,7 @@ paying promoters, paid wallet checks, data export and deletion are dashboard onl
 
 ## Content
 
-Xbitto refuses unsafe addresses (`target_unsafe`) and words (`text_unsafe`) without saying why. Don't try to get around
-it by rewording. Covers and posters are third-party https image URLs; Xbitto stores only the address.
+Xbitto refuses unsafe addresses without saying why. It names the field: `target_unsafe` for a link's destination,
+`cover_unsafe` for a cover image, `redeem_unsafe` for a Codes redeem link, `logo_unsafe` for a store logo. Words are
+refused as `text_unsafe`, without naming the word. Don't try to get around a refusal by rewording. Covers and posters
+are third-party https image URLs; Xbitto stores only the address.
