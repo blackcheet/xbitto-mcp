@@ -41,6 +41,8 @@ const MESSAGES: Record<string, string> = {
   cover_unreachable: "The cover image's domain doesn't resolve. Check the address.",
   redeem_unsafe: "Xbitto can't accept the redeem link. Give a different one.",
   redeem_unreachable: "The redeem link's domain doesn't resolve. Check the address.",
+  redeem_already_set: "This Codes item already has a redeem link, which can't be changed.",
+  link_blocked: "This item is blocked, so a redeem link can't be added.",
   logo_unsafe: "Xbitto can't accept the logo image address. Give a different image address.",
   logo_unreachable: "The logo image's domain doesn't resolve. Check the address.",
   target_immutable: "A link's destination can't be changed.",

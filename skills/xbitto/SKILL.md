@@ -34,7 +34,7 @@ API key.
 3. Leave `payoutWalletIds` out unless the user names wallets: the first usable wallet on each network is used.
 4. **Selling codes** (access credentials, including accounts; keys; proxies): `create_codes` makes the item with its codes in one call, so
    ask for the codes (a list or a file path), title, price, an optional `codeLabel` such as "License Key", an
-   optional `redeemUrl` (it can never be changed) and an optional `note` first. One code is one line, up to
+   optional `redeemUrl` (it can never be changed once set; if left out, `add_redeem_link` can add it once later) and an optional `note` first. One code is one line, up to
    500 characters; a login goes on one line as `user:password`. The tool trims, removes repeats and sends 100
    per request, up to 1000 per call; add more with `add_codes`. An account holds up to 10,000 unsold codes.
    Ask whether one consumer may buy several at once: if so, pass `maxPerOrder` (2–50). The price is per code;

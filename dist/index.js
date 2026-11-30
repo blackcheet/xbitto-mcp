@@ -36330,6 +36330,8 @@ var MESSAGES = {
   cover_unreachable: "The cover image's domain doesn't resolve. Check the address.",
   redeem_unsafe: "Xbitto can't accept the redeem link. Give a different one.",
   redeem_unreachable: "The redeem link's domain doesn't resolve. Check the address.",
+  redeem_already_set: "This Codes item already has a redeem link, which can't be changed.",
+  link_blocked: "This item is blocked, so a redeem link can't be added.",
   logo_unsafe: "Xbitto can't accept the logo image address. Give a different image address.",
   logo_unreachable: "The logo image's domain doesn't resolve. Check the address.",
   target_immutable: "A link's destination can't be changed.",
@@ -45731,11 +45733,13 @@ function registerCodesTools(server, api) {
     "create_codes",
     {
       title: "Create Codes Item",
-      description: "Sell codes \u2014 access credentials (including accounts such as user:password), license keys, proxies, gift cards \u2014 each consumer getting their own from the item's stock. It is created with its codes: give `codes` or `file`, one code per line (blank lines and repeats dropped, lines over 500 characters skipped and counted), up to 1000 in one call. Ask the user for the title, price, the codes and whether there is a redeem link before calling: the redeem link can never be changed, and every item counts against today's link allowance even if deleted. Check with whoami that it can be made first.",
+      description: "Sell codes \u2014 access credentials (including accounts such as user:password), license keys, proxies, gift cards \u2014 each consumer getting their own from the item's stock. It is created with its codes: give `codes` or `file`, one code per line (blank lines and repeats dropped, lines over 500 characters skipped and counted), up to 1000 in one call. Ask the user for the title, price, the codes and whether there is a redeem link before calling: a redeem link given here can never be changed, and one left out can be added once later with add_redeem_link. Every item counts against today's link allowance even if deleted. Check with whoami that it can be made first.",
       inputSchema: {
         ...itemFields,
         ...codesInput,
-        redeemUrl: external_exports.string().url().max(2048).optional().describe("Where the codes are used, e.g. a redeem page: the order page shows a button to it. Can't be changed later. Left out: none.")
+        redeemUrl: external_exports.string().url().max(2048).optional().describe(
+          "Where the codes are used, e.g. a redeem page: the order page shows a button to it. Can't be changed once set; if left out, add_redeem_link can add it once later. Left out: none yet."
+        )
       }
     },
     handle(async (args) => {
@@ -45751,7 +45755,7 @@ function registerCodesTools(server, api) {
     "update_codes",
     {
       title: "Update Codes Item",
-      description: 'Change a Codes item\'s title, price, description, cover, label, Max per Order or note. Only the fields you pass change: a field left out keeps its saved value (pass description "" or coverUrl "" to remove them). Leave `note` out to keep the saved one (an API key never sees it). The redeem link can\'t be changed. Price changes apply to new orders only.',
+      description: 'Change a Codes item\'s title, price, description, cover, label, Max per Order or note. Only the fields you pass change: a field left out keeps its saved value (pass description "" or coverUrl "" to remove them). Leave `note` out to keep the saved one (an API key never sees it). The redeem link is not changed here: add one left out at creation with add_redeem_link. Price changes apply to new orders only.',
       inputSchema: {
         code,
         ...itemFields,
@@ -45781,6 +45785,21 @@ function registerCodesTools(server, api) {
       const lines = await readCodes(args);
       const sum = await sendCodes(api, args.code, lines.codes);
       return { added: sum.added, alreadyInStock: sum.duplicates, tooLong: lines.tooLong, givenToWaitingOrders: sum.served, stock: sum.stats };
+    })
+  );
+  server.registerTool(
+    "add_redeem_link",
+    {
+      title: "Add Redeem Link",
+      description: "Add the redeem link to a Codes item that was made without one. It can be done once only: after this the link can't be changed. It is checked like any destination, and a refused address is not stored, so the chance is still there. Ask the user for the address first.",
+      inputSchema: {
+        code,
+        redeemUrl: external_exports.string().url().max(2048).describe("Where the codes are used, e.g. a redeem page: the order page shows a button to it.")
+      }
+    },
+    handle(async (args) => {
+      const saved = await api.post(`/api/codes/${args.code}/redeem`, { redeemUrl: args.redeemUrl });
+      return { code: args.code, redeemUrl: saved.redeemUrl };
     })
   );
 }
@@ -46415,7 +46434,7 @@ function registerOrderTools(server, api) {
 // src/server.ts
 function createServer(api) {
   const server = new McpServer(
-    { name: "xbitto", version: true ? "0.7.2" : "dev" },
+    { name: "xbitto", version: true ? "0.8.0" : "dev" },
     {
       instructions: "Tools for a creator's Xbitto account: short links, Gated links, Codes (access credentials, including accounts, keys and the like, each consumer getting their own), and Content: galleries, videos and dramas. Before creating anything, call whoami: it says what the account can create now and what the user must fix in the dashboard first. Ask the user for every detail a create tool needs (each tool's description lists them) before calling it: a link's destination can never be changed. Prices are decimal strings in USDT/USDC. Uploads run in the background: start one, then follow it with get_upload_job. When Xbitto refuses an address (target_unsafe, cover_unsafe, redeem_unsafe, logo_unsafe) it names the field but gives no reason; don't try to get around it by rewording. It refuses text as text_unsafe, without naming the word. Payout wallets, Bunny connections and account settings can only be changed in the Xbitto dashboard."
     }

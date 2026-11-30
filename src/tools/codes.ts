@@ -145,8 +145,8 @@ export function registerCodesTools(server: McpServer, api: Api) {
       description:
         "Sell codes — access credentials (including accounts such as user:password), license keys, proxies, gift cards — each consumer getting their own from the item's stock. " +
         "It is created with its codes: give `codes` or `file`, one code per line (blank lines and repeats dropped, lines over 500 characters skipped and counted), up to 1000 in one call. " +
-        "Ask the user for the title, price, the codes and whether there is a redeem link before calling: the redeem link can never be changed, " +
-        "and every item counts against today's link allowance even if deleted. Check with whoami that it can be made first.",
+        "Ask the user for the title, price, the codes and whether there is a redeem link before calling: a redeem link given here can never be changed, " +
+        "and one left out can be added once later with add_redeem_link. Every item counts against today's link allowance even if deleted. Check with whoami that it can be made first.",
       inputSchema: {
         ...itemFields,
         ...codesInput,
@@ -155,7 +155,9 @@ export function registerCodesTools(server: McpServer, api: Api) {
           .url()
           .max(2048)
           .optional()
-          .describe("Where the codes are used, e.g. a redeem page: the order page shows a button to it. Can't be changed later. Left out: none."),
+          .describe(
+            "Where the codes are used, e.g. a redeem page: the order page shows a button to it. Can't be changed once set; if left out, add_redeem_link can add it once later. Left out: none yet.",
+          ),
       },
     },
     handle(async (args: ItemArgs & { codes?: string[]; file?: string; redeemUrl?: string }) => {
@@ -175,7 +177,7 @@ export function registerCodesTools(server: McpServer, api: Api) {
       description:
         "Change a Codes item's title, price, description, cover, label, Max per Order or note. Only the fields you pass change: a field left out keeps its " +
         "saved value (pass description \"\" or coverUrl \"\" to remove them). Leave `note` out to keep the saved one (an API key never sees it). " +
-        "The redeem link can't be changed. Price changes apply to new orders only.",
+        "The redeem link is not changed here: add one left out at creation with add_redeem_link. Price changes apply to new orders only.",
       inputSchema: {
         code,
         ...itemFields,
@@ -213,6 +215,24 @@ export function registerCodesTools(server: McpServer, api: Api) {
       const lines = await readCodes(args);
       const sum = await sendCodes(api, args.code, lines.codes);
       return { added: sum.added, alreadyInStock: sum.duplicates, tooLong: lines.tooLong, givenToWaitingOrders: sum.served, stock: sum.stats };
+    }),
+  );
+
+  server.registerTool(
+    "add_redeem_link",
+    {
+      title: "Add Redeem Link",
+      description:
+        "Add the redeem link to a Codes item that was made without one. It can be done once only: after this the link can't be changed. " +
+        "It is checked like any destination, and a refused address is not stored, so the chance is still there. Ask the user for the address first.",
+      inputSchema: {
+        code,
+        redeemUrl: z.string().url().max(2048).describe("Where the codes are used, e.g. a redeem page: the order page shows a button to it."),
+      },
+    },
+    handle(async (args: { code: string; redeemUrl: string }) => {
+      const saved = await api.post<{ redeemUrl: string }>(`/api/codes/${args.code}/redeem`, { redeemUrl: args.redeemUrl });
+      return { code: args.code, redeemUrl: saved.redeemUrl };
     }),
   );
 }
